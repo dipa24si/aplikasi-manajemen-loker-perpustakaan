@@ -18,7 +18,7 @@ import {
   ShieldCheck
 } from 'lucide-react';
 
-export default function KioskPage({ standalone = true, tempatSlug = '' }) {
+export default function KioskPage({ standalone = true, tempatSlug = '', invalidRoute = false }) {
   const [nimInput, setNimInput] = useState('');
   const [allLokers, setAllLokers] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -39,20 +39,37 @@ export default function KioskPage({ standalone = true, tempatSlug = '' }) {
     return () => clearInterval(timer);
   }, []);
 
+  const isMalformedPath = useMemo(() => {
+    if (invalidRoute) return true;
+    if (!standalone) return false;
+    const rawPathname = window.location.pathname;
+    if (/\/{2,}/.test(rawPathname)) return true;
+    const clean = rawPathname.toLowerCase().replace(/^\/|\/$/g, '');
+    const parts = clean ? clean.split('/') : [];
+    return parts[0] === 'kiosk' ? parts.length > 2 : parts.length > 1;
+  }, [invalidRoute, standalone]);
+
   // Ambil slug tempat dari prop atau langsung dari window.location.pathname
   const currentSlug = useMemo(() => {
+    if (isMalformedPath) return '';
     if (tempatSlug) return tempatSlug;
-    const path = window.location.pathname.toLowerCase().replace(/^\/+|\/+$/g, '');
-    const parts = path.split('/');
+    const path = window.location.pathname.toLowerCase().replace(/^\/|\/$/g, '');
+    const parts = path ? path.split('/') : [];
     if (parts[0] === 'kiosk') return parts[1] || '';
     return parts[0] || '';
-  }, [tempatSlug]);
+  }, [tempatSlug, isMalformedPath]);
 
   // Ambil data anjungan kiosk dari database berdasarkan slug
   useEffect(() => {
     let isMounted = true;
 
     async function loadKiosk() {
+      if (isMalformedPath) {
+        setKioskNotFound(true);
+        setKioskLoading(false);
+        return;
+      }
+
       setKioskLoading(true);
       setKioskNotFound(false);
 
@@ -100,7 +117,7 @@ export default function KioskPage({ standalone = true, tempatSlug = '' }) {
     return () => {
       isMounted = false;
     };
-  }, [currentSlug]);
+  }, [currentSlug, isMalformedPath]);
 
   // Target lokasi dan judul anjungan dari data database
   const targetLocation = useMemo(() => {
@@ -118,6 +135,7 @@ export default function KioskPage({ standalone = true, tempatSlug = '' }) {
   }, [kioskData]);
 
   const fetchLokers = async (slugToUse) => {
+    if (isMalformedPath) return;
     const slug = slugToUse || currentSlug || kioskData?.slug;
     try {
       if (slug && slug !== 'kiosk') {
@@ -136,12 +154,14 @@ export default function KioskPage({ standalone = true, tempatSlug = '' }) {
         }
       }
 
-      // Fallback publik default
-      const resDef = await kioskApi.getLokersBySlug('default');
-      if (resDef.data && resDef.data.lokers) {
-        setAllLokers(resDef.data.lokers);
-        if (resDef.data.kiosk && !kioskData) {
-          setKioskData(resDef.data.kiosk);
+      // Fallback publik default hanya jika route memang /kiosk atau root
+      if (!slug || slug === 'kiosk') {
+        const resDef = await kioskApi.getLokersBySlug('default');
+        if (resDef.data && resDef.data.lokers) {
+          setAllLokers(resDef.data.lokers);
+          if (resDef.data.kiosk && !kioskData) {
+            setKioskData(resDef.data.kiosk);
+          }
         }
       }
     } catch (err) {
@@ -156,19 +176,21 @@ export default function KioskPage({ standalone = true, tempatSlug = '' }) {
   };
 
   useEffect(() => {
+    if (isMalformedPath) return;
     fetchLokers();
     if (inputRef.current) {
       inputRef.current.focus();
     }
-  }, [currentSlug]);
+  }, [currentSlug, isMalformedPath]);
 
   // Auto-refresh ketersediaan loker berkala (setiap 15 detik) agar selalu akurat secara real-time
   useEffect(() => {
+    if (isMalformedPath) return;
     const timer = setInterval(() => {
       fetchLokers();
     }, 15000);
     return () => clearInterval(timer);
-  }, [currentSlug, kioskData?.slug]);
+  }, [currentSlug, kioskData?.slug, isMalformedPath]);
 
   // Auto-clear pesan error otomatis setelah 7 detik agar layar kembali bersih
   useEffect(() => {
@@ -415,7 +437,7 @@ export default function KioskPage({ standalone = true, tempatSlug = '' }) {
                 Anjungan Kiosk Tidak Ditemukan
               </h1>
               <p className="text-xs sm:text-sm text-slate-600 max-w-md mx-auto leading-relaxed">
-                Alamat URL <code className="px-2 py-0.5 rounded-lg bg-slate-100 text-[#0d4177] font-mono text-xs font-bold">/{currentSlug || 'kiosk'}</code> tidak terdaftar di sistem atau sudah dihapus dari database.
+                Alamat URL <code className="px-2 py-0.5 rounded-lg bg-slate-100 text-[#0d4177] font-mono text-xs font-bold">{isMalformedPath ? window.location.pathname : `/${currentSlug || 'kiosk'}`}</code> tidak valid, tidak terdaftar di sistem, atau sudah dihapus dari database.
               </p>
             </div>
 

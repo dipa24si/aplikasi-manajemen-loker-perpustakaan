@@ -114,11 +114,11 @@ async function mandiriPinjam(req, res, next) {
     // 4. Tidak ada batas waktu pinjam (bebas waktu)
     const finalBatasKembali = null;
 
-    // 5. Simpan peminjaman
+    // 5. Simpan peminjaman (simpan juga loker_name & member_name agar mudah dibaca langsung di tabel database)
     const [insertResult] = await connection.query(
-      `INSERT INTO peminjaman (loker_id, member_id, tanggal_pinjam, batas_kembali, status, catatan)
-       VALUES (?, ?, NOW(), ?, 'aktif', 'Peminjaman Mandiri Kiosk')`,
-      [targetLoker.id, cleanMemberId, finalBatasKembali]
+      `INSERT INTO peminjaman (loker_id, loker_name, member_id, member_name, tanggal_pinjam, batas_kembali, status, catatan)
+       VALUES (?, ?, ?, ?, NOW(), ?, 'aktif', 'Peminjaman Mandiri Kiosk')`,
+      [targetLoker.id, targetLoker.nomor, cleanMemberId, member.member_name, finalBatasKembali]
     );
 
     // 6. Update status loker menjadi terpakai
@@ -209,9 +209,9 @@ async function pinjam(req, res, next) {
     await connection.beginTransaction();
 
     const [insertResult] = await connection.query(
-      `INSERT INTO peminjaman (loker_id, member_id, tanggal_pinjam, batas_kembali, status, catatan, petugas_pinjam_id)
-       VALUES (?, ?, NOW(), ?, 'aktif', ?, ?)`,
-      [loker_id, member_id.trim(), finalBatasKembali, catatan || null, petugas_pinjam_id]
+      `INSERT INTO peminjaman (loker_id, loker_name, member_id, member_name, tanggal_pinjam, batas_kembali, status, catatan, petugas_pinjam_id)
+       VALUES (?, ?, ?, ?, NOW(), ?, 'aktif', ?, ?)`,
+      [loker_id, loker.nomor, member_id.trim(), member.member_name, finalBatasKembali, catatan || null, petugas_pinjam_id]
     );
 
     await connection.query('UPDATE lokers SET status = "terpakai" WHERE id = ?', [loker_id]);
@@ -480,10 +480,10 @@ async function getActiveLoan(req, res, next) {
     let query = `
       SELECT 
         p.*,
-        l.nomor AS nomor_loker,
+        COALESCE(l.nomor, p.loker_name) AS nomor_loker,
         l.lokasi,
         l.ukuran,
-        a.member_name,
+        COALESCE(a.member_name, p.member_name, p.member_id) AS member_name,
         COALESCE(a.member_instansi, '-') AS member_instansi,
         COALESCE(a.inst_name, '-') AS inst_name,
         a.member_type_id,

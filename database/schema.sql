@@ -89,7 +89,9 @@ FROM anggota;
 CREATE TABLE IF NOT EXISTS peminjaman (
   id                  INT UNSIGNED NOT NULL AUTO_INCREMENT,
   loker_id            INT UNSIGNED NOT NULL,
+  loker_name          VARCHAR(50)  NULL,
   member_id           VARCHAR(20)  NOT NULL,
+  member_name         VARCHAR(100) NULL,
   tanggal_pinjam      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   batas_kembali       DATETIME     NULL,
   tanggal_kembali     DATETIME     NULL,

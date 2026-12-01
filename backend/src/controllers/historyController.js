@@ -62,11 +62,11 @@ async function getHistory(req, res, next) {
       SELECT 
         p.id,
         p.loker_id,
-        l.nomor AS nomor_loker,
+        COALESCE(l.nomor, p.loker_name) AS nomor_loker,
         l.ukuran AS ukuran_loker,
         l.lokasi AS lokasi_loker,
         p.member_id,
-        COALESCE(a.member_name, p.member_id) AS member_name,
+        COALESCE(a.member_name, p.member_name, p.member_id) AS member_name,
         COALESCE(a.member_instansi, '-') AS member_instansi,
         COALESCE(a.inst_name, '-') AS inst_name,
         a.member_type_id,

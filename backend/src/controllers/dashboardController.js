@@ -40,7 +40,7 @@ async function getStats(req, res, next) {
         p.denda,
         l.nomor AS nomor_loker,
         l.ukuran AS ukuran_loker,
-        COALESCE(a.member_name, p.member_id) AS nama_anggota,
+        COALESCE(a.member_name, p.member_name, p.member_id) AS nama_anggota,
         p.member_id,
         COALESCE(a.member_instansi, '-') AS member_instansi,
         COALESCE(a.inst_name, '-') AS inst_name,

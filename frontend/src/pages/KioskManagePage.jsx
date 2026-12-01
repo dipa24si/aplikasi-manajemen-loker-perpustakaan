@@ -67,7 +67,7 @@ export default function KioskManagePage({ setActiveTab }) {
   const [formData, setFormData] = useState({
     nama: '',
     slug: '',
-    lokasi: 'Lantai 1 - Sayap Kiri',
+    lokasi: '',
     keterangan: '',
     aktif: 1
   });
@@ -89,13 +89,7 @@ export default function KioskManagePage({ setActiveTab }) {
       const res = await lokerApi.getAll();
       if (res.data) {
         const locs = Array.from(new Set(res.data.map(l => l.lokasi).filter(Boolean)));
-        setAvailableLocations(locs.length > 0 ? locs : [
-          'Lantai 1 - Sayap Kiri',
-          'Lantai 1 - Sayap Kanan',
-          'Lantai 2 - Ruang Baca & Referensi',
-          'Lantai 2 - Ruang Digital & Tandon',
-          'Lantai 3 - Sirkulasi'
-        ]);
+        setAvailableLocations(locs);
       }
     } catch (err) {
       console.error('Error fetching locations:', err);
@@ -125,14 +119,6 @@ export default function KioskManagePage({ setActiveTab }) {
     fetchLocations();
   }, []);
 
-  // Helper untuk mengekstrak nama area murni tanpa prefix "Lantai X - "
-  const extractAreaName = (loc) => {
-    if (!loc) return '';
-    const match = loc.match(/Lantai\s*\d+\s*[-–—:]\s*(.*)/i);
-    if (match && match[1]) return match[1].trim();
-    return loc.trim();
-  };
-
   const openAddModal = () => {
     setEditingKiosk(null);
     const assigned = new Set(kiosks.map((k) => (k.lokasi || '').trim().toLowerCase()));
@@ -140,33 +126,16 @@ export default function KioskManagePage({ setActiveTab }) {
 
     setInitLokers(true);
     setJumlahLoker(50);
-    if (unassigned.length > 0) {
-      const initLoc = unassigned[0];
-      const areaName = extractAreaName(initLoc);
-      const initNama = areaName ? `Peminjaman Loker ${areaName}` : 'Peminjaman Loker';
-      setIsCustomLocation(false);
-      setCustomLantai('1');
-      setCustomNamaArea('');
-      setFormData({
-        nama: initNama,
-        slug: handleSlugAuto(areaName || initNama),
-        lokasi: initLoc,
-        keterangan: '',
-        aktif: 1
-      });
-    } else {
-      // Jika semua lokasi sudah terpakai oleh anjungan lain, otomatis ke mode input sendiri
-      setIsCustomLocation(true);
-      setCustomLantai('3');
-      setCustomNamaArea('Sirkulasi');
-      setFormData({
-        nama: 'Peminjaman Loker Sirkulasi',
-        slug: 'sirkulasi-lantai-3',
-        lokasi: 'Lantai 3 - Sirkulasi',
-        keterangan: '',
-        aktif: 1
-      });
-    }
+    setIsCustomLocation(unassigned.length === 0);
+    setCustomLantai('1');
+    setCustomNamaArea('');
+    setFormData({
+      nama: '',
+      slug: '',
+      lokasi: '',
+      keterangan: '',
+      aktif: 1
+    });
     setIsModalOpen(true);
   };
 
@@ -186,23 +155,11 @@ export default function KioskManagePage({ setActiveTab }) {
     setFormData({
       nama: kiosk.nama || '',
       slug: kiosk.slug || '',
-      lokasi: loc || availableLocations[0] || 'Lantai 1 - Sayap Kiri',
+      lokasi: loc || availableLocations[0] || '',
       keterangan: kiosk.keterangan || '',
       aktif: kiosk.aktif !== undefined ? kiosk.aktif : 1
     });
     setIsModalOpen(true);
-  };
-
-  const handleSlugAuto = (namaValue) => {
-    if (!namaValue) return '';
-    const slug = namaValue
-      .toLowerCase()
-      .replace(/^peminjaman\s+loker\s+/i, '')
-      .replace(/^anjungan\s+/i, '')
-      .replace(/[^a-z0-9]/g, '-')
-      .replace(/-+/g, '-')
-      .replace(/^-|-$/g, '');
-    return slug;
   };
 
   const handleSubmit = async (e) => {
@@ -719,18 +676,9 @@ export default function KioskManagePage({ setActiveTab }) {
                   type="text"
                   placeholder="Contoh: Peminjaman Loker Sirkulasi"
                   value={formData.nama}
-                  onChange={(e) => {
-                    const namaVal = e.target.value;
-                    setFormData(prev => ({
-                      ...prev,
-                      nama: namaVal,
-                      slug: !editingKiosk && (!prev.slug || prev.slug === handleSlugAuto(prev.nama))
-                        ? handleSlugAuto(namaVal)
-                        : prev.slug
-                    }));
-                  }}
+                  onChange={(e) => setFormData(prev => ({ ...prev, nama: e.target.value }))}
                   required
-                  className="w-full px-3 py-2 rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-[#031633] text-xs sm:text-sm"
+                  className="w-full px-3 py-2 rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-[#031633] text-xs sm:text-sm placeholder:text-stone-400"
                 />
               </div>
 
@@ -744,11 +692,11 @@ export default function KioskManagePage({ setActiveTab }) {
                   </span>
                   <input
                     type="text"
-                    placeholder="sirkulasi"
+                    placeholder="Contoh: sirkulasi-lantai-3"
                     value={formData.slug}
                     onChange={(e) => setFormData({ ...formData, slug: e.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, '-') })}
                     required
-                    className="w-full px-3 py-2 rounded-r-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-[#031633] text-xs sm:text-sm font-mono"
+                    className="w-full px-3 py-2 rounded-r-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-[#031633] text-xs sm:text-sm font-mono placeholder:text-stone-400 placeholder:font-sans"
                   />
                 </div>
               </div>
@@ -767,18 +715,12 @@ export default function KioskManagePage({ setActiveTab }) {
                         const areaTrim = customNamaArea.trim();
                         setFormData(prev => ({
                           ...prev,
-                          lokasi: `Lantai ${customLantai} - ${areaTrim}`,
-                          nama: !editingKiosk && areaTrim ? `Peminjaman Loker ${areaTrim}` : (!editingKiosk ? '' : prev.nama),
-                          slug: !editingKiosk && areaTrim ? handleSlugAuto(areaTrim) : (!editingKiosk ? '' : prev.slug)
+                          lokasi: areaTrim ? `Lantai ${customLantai} - ${areaTrim}` : ''
                         }));
                       } else {
-                        const fallbackLoc = availableLocations[0] || 'Lantai 1 - Sayap Kiri';
-                        const area = extractAreaName(fallbackLoc);
                         setFormData(prev => ({
                           ...prev,
-                          lokasi: fallbackLoc,
-                          nama: !editingKiosk ? `Peminjaman Loker ${area}` : prev.nama,
-                          slug: !editingKiosk ? handleSlugAuto(area) : prev.slug
+                          lokasi: ''
                         }));
                       }
                     }}
@@ -792,35 +734,24 @@ export default function KioskManagePage({ setActiveTab }) {
                   selectableLocations.length > 0 ? (
                     <select
                       value={formData.lokasi}
-                      onChange={(e) => {
-                        const nextLoc = e.target.value;
-                        const area = extractAreaName(nextLoc);
-                        const newNama = area ? `Peminjaman Loker ${area}` : 'Peminjaman Loker';
-                        setFormData(prev => ({
-                          ...prev,
-                          lokasi: nextLoc,
-                          nama: !editingKiosk && (!prev.nama || prev.nama.startsWith('Peminjaman Loker') || prev.nama.startsWith('Anjungan'))
-                            ? newNama
-                            : prev.nama,
-                          slug: !editingKiosk && (!prev.slug || prev.slug === handleSlugAuto(prev.nama))
-                            ? handleSlugAuto(area || newNama)
-                            : prev.slug
-                        }));
-                      }}
+                      onChange={(e) => setFormData(prev => ({ ...prev, lokasi: e.target.value }))}
                       required
-                      className="w-full px-3 py-2 rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-[#031633] text-xs sm:text-sm bg-white font-medium text-stone-800"
+                      className={`w-full px-3 py-2 rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-[#031633] text-xs sm:text-sm bg-white font-medium ${formData.lokasi ? 'text-stone-800' : 'text-stone-400'}`}
                     >
+                      <option value="" disabled>
+                        Pilih lokasi loker dari database...
+                      </option>
                       {selectableLocations.map((loc) => (
-                        <option key={loc} value={loc}>
+                        <option key={loc} value={loc} className="text-stone-800">
                           {loc}
                         </option>
                       ))}
                     </select>
                   ) : (
                     <div className="bg-amber-50 border border-amber-200 rounded-xl p-2.5 text-xs text-amber-900">
-                      <p className="font-bold">Semua lokasi sudah memiliki anjungan.</p>
+                      <p className="font-bold">Belum ada lokasi tersedia di database.</p>
                       <p className="mt-0.5 text-amber-700 text-[11px]">
-                        Klik <strong>"+ Tulis Lokasi Sendiri"</strong> untuk lokasi baru.
+                        Klik <strong>"+ Tulis Lokasi Sendiri"</strong> untuk menambahkan lokasi baru.
                       </p>
                     </div>
                   )
@@ -854,26 +785,19 @@ export default function KioskManagePage({ setActiveTab }) {
                         </label>
                         <input
                           type="text"
-                          placeholder="Contoh: Sayap Kiri / Sirkulasi"
+                          placeholder="Contoh: Sirkulasi"
                           value={customNamaArea}
                           onChange={(e) => {
                             const area = e.target.value;
                             setCustomNamaArea(area);
                             const areaTrim = area.trim();
-                            const newNama = areaTrim ? `Peminjaman Loker ${areaTrim}` : '';
                             setFormData(prev => ({
                               ...prev,
-                              lokasi: `Lantai ${customLantai} - ${areaTrim}`,
-                              nama: !editingKiosk && (!prev.nama || prev.nama.startsWith('Peminjaman Loker') || prev.nama.startsWith('Anjungan'))
-                                ? newNama
-                                : prev.nama,
-                              slug: !editingKiosk && (!prev.slug || prev.slug.startsWith('lantai-') || prev.slug.startsWith('peminjaman-') || prev.slug === handleSlugAuto(prev.nama))
-                                ? handleSlugAuto(areaTrim || newNama)
-                                : prev.slug
+                              lokasi: areaTrim ? `Lantai ${customLantai} - ${areaTrim}` : ''
                             }));
                           }}
                           required={isCustomLocation}
-                          className="w-full px-2.5 py-1.5 rounded-lg border border-stone-300 focus:outline-none focus:ring-2 focus:ring-[#031633] text-xs bg-white"
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-stone-300 focus:outline-none focus:ring-2 focus:ring-[#031633] text-xs bg-white placeholder:text-stone-400"
                         />
                       </div>
                     </div>

@@ -35,23 +35,34 @@ function AppContent() {
   };
 
   // Deteksi apakah rute adalah halaman Kiosk Mandiri (misal: /sirkulasi, /sayap-kiri, /sayap-kanan, /kiosk)
-  const path = window.location.pathname.toLowerCase().replace(/^\/+|\/+$/g, '');
-  const segments = path.split('/');
+  const rawPathname = window.location.pathname;
+  const hasDoubleSlash = /\/{2,}/.test(rawPathname);
+  const path = rawPathname.toLowerCase().replace(/^\/|\/$/g, '');
+  const segments = path ? path.split('/') : [];
   const firstSegment = segments[0] || '';
   const secondSegment = segments[1] || '';
 
   const ADMIN_ROUTES = ['login', 'dashboard', 'admin', 'transaksi', 'history', 'lokers', 'petugas', 'kiosks'];
 
+  const hasExtraSegments =
+    firstSegment === 'kiosk' ? segments.length > 2 : segments.length > 1;
+  const isInvalidKioskPath = hasDoubleSlash || hasExtraSegments;
+
   // Jika URL adalah /kiosk atau rute tempat kustom seperti /sirkulasi, /sayap-kiri, dll.
   const isKioskRoute =
+    isInvalidKioskPath ||
     firstSegment === 'kiosk' ||
     (firstSegment !== '' && !ADMIN_ROUTES.includes(firstSegment));
 
-  const kioskSlug = firstSegment === 'kiosk' ? secondSegment : firstSegment;
+  const kioskSlug = isInvalidKioskPath
+    ? ''
+    : firstSegment === 'kiosk'
+    ? secondSegment
+    : firstSegment;
 
   // Halaman Kiosk Mandiri Standalone (tidak perlu login admin, layar penuh kebiruan)
   if (isKioskRoute) {
-    return <KioskPage standalone={true} tempatSlug={kioskSlug} />;
+    return <KioskPage standalone={true} tempatSlug={kioskSlug} invalidRoute={isInvalidKioskPath} />;
   }
 
   if (loading) {
