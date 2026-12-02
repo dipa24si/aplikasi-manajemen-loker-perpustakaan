@@ -139,24 +139,80 @@ async function createLoker(req, res, next) {
 async function updateLoker(req, res, next) {
   try {
     const { id } = req.params;
-    const { nomor, lokasi, ukuran, catatan } = req.body;
+    const { nomor, lokasi, ukuran, status, catatan } = req.body;
+    const isAdmin = req.user && req.user.role === 'admin';
 
-    const [loker] = await db.query('SELECT id FROM lokers WHERE id = ?', [id]);
-    if (loker.length === 0) {
+    const [lokerRows] = await db.query(
+      'SELECT id, nomor, lokasi, ukuran, status, catatan FROM lokers WHERE id = ?',
+      [id]
+    );
+    if (lokerRows.length === 0) {
       return errorResponse(res, 'Loker tidak ditemukan', 404);
     }
+    const currentLoker = lokerRows[0];
 
-    if (nomor) {
+    // Validasi perubahan nomor & lokasi (khusus admin)
+    const nextNomor = isAdmin && nomor ? nomor.trim() : currentLoker.nomor;
+    const nextLokasi = isAdmin && lokasi !== undefined ? lokasi : currentLoker.lokasi;
+    const nextUkuran = isAdmin && ukuran ? ukuran : currentLoker.ukuran;
+
+    if (isAdmin && nomor && nomor.trim() !== currentLoker.nomor) {
       const [duplicate] = await db.query('SELECT id FROM lokers WHERE nomor = ? AND id != ?', [nomor.trim(), id]);
       if (duplicate.length > 0) {
         return errorResponse(res, `Nomor loker "${nomor}" sudah dipakai oleh loker lain.`, 409);
       }
     }
 
+    // Validasi perubahan status (dapat dilakukan oleh Admin maupun Petugas)
+    let nextStatus = currentLoker.status;
+    if (status !== undefined && status !== currentLoker.status) {
+      if (!['kosong', 'rusak'].includes(status)) {
+        return errorResponse(res, 'Status hanya boleh diubah menjadi "kosong" atau "rusak".', 400);
+      }
+
+      const [activeLoan] = await db.query(
+        'SELECT id FROM peminjaman WHERE loker_id = ? AND status = "aktif"',
+        [id]
+      );
+      if (activeLoan.length > 0) {
+        return errorResponse(
+          res,
+          'Loker sedang dipinjam! Selesaikan peminjaman terlebih dahulu sebelum mengubah status.',
+          400
+        );
+      }
+      nextStatus = status;
+    }
+
+    let nextCatatan = catatan !== undefined ? catatan : currentLoker.catatan;
+    if (
+      nextStatus === 'kosong' &&
+      currentLoker.status === 'rusak' &&
+      (!nextCatatan || nextCatatan.trim() === '')
+    ) {
+      if (currentLoker.catatan && currentLoker.catatan.toLowerCase().includes('kunci')) {
+        nextCatatan = 'Kondisi aman (kunci telah dikembalikan)';
+      } else {
+        nextCatatan = 'Kondisi baik';
+      }
+    }
+
     await db.query(
-      'UPDATE lokers SET nomor = COALESCE(?, nomor), lokasi = COALESCE(?, lokasi), ukuran = COALESCE(?, ukuran), catatan = COALESCE(?, catatan) WHERE id = ?',
-      [nomor ? nomor.trim() : null, lokasi !== undefined ? lokasi : null, ukuran || null, catatan !== undefined ? catatan : null, id]
+      'UPDATE lokers SET nomor = ?, lokasi = ?, ukuran = ?, status = ?, catatan = ? WHERE id = ?',
+      [nextNomor, nextLokasi, nextUkuran, nextStatus, nextCatatan, id]
     );
+
+    // Jika diubah dari rusak menjadi kosong, pulihkan juga peminjaman kunci_hilang terkait (jika ada)
+    if (nextStatus === 'kosong' && currentLoker.status !== 'kosong') {
+      await db.query(
+        `UPDATE peminjaman 
+         SET status = 'selesai', 
+             tanggal_kembali = COALESCE(tanggal_kembali, NOW()), 
+             catatan = CONCAT(COALESCE(catatan, ''), ' | Kunci telah dipulihkan oleh petugas. Kondisi kunci aman.')
+         WHERE loker_id = ? AND status = 'kunci_hilang'`,
+        [id]
+      );
+    }
 
     return successResponse(res, null, 'Data loker berhasil diperbarui');
   } catch (err) {
@@ -197,8 +253,7 @@ async function updateStatus(req, res, next) {
       await db.query(
         `UPDATE peminjaman 
          SET status = 'selesai', 
-             tanggal_kembali = NOW(), 
-             denda = 0, 
+             tanggal_kembali = COALESCE(tanggal_kembali, NOW()), 
              catatan = CONCAT(COALESCE(catatan, ''), ' | Kunci telah dipulihkan oleh petugas. Kondisi kunci aman.')
          WHERE loker_id = ? AND status = 'kunci_hilang'`,
         [id]

@@ -11,7 +11,6 @@ import {
   Trash2, 
   AlertCircle,
   Wrench,
-  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   ChevronDown,
@@ -75,6 +74,7 @@ export default function LokerManagePage() {
     nomor: '',
     lokasi: 'Lantai 1 - Sayap Kiri',
     ukuran: 'sedang',
+    status: 'kosong',
     catatan: ''
   });
   const [modalError, setModalError] = useState('');
@@ -192,6 +192,7 @@ export default function LokerManagePage() {
       nomor: '',
       lokasi: allLocations[0] || 'Lantai 1 - Sayap Kiri',
       ukuran: 'sedang',
+      status: 'kosong',
       catatan: ''
     });
     setModalError('');
@@ -204,6 +205,7 @@ export default function LokerManagePage() {
       nomor: loker.nomor,
       lokasi: loker.lokasi || allLocations[0] || 'Lantai 1 - Sayap Kiri',
       ukuran: loker.ukuran,
+      status: loker.status || 'kosong',
       catatan: loker.catatan || ''
     });
     setModalError('');
@@ -215,7 +217,16 @@ export default function LokerManagePage() {
     setModalError('');
     try {
       if (editingLoker) {
-        await lokerApi.update(editingLoker.id, formData);
+        const payload = isAdmin
+          ? {
+              ...formData,
+              status: editingLoker.status === 'terpakai' ? undefined : formData.status
+            }
+          : {
+              status: editingLoker.status === 'terpakai' ? undefined : formData.status,
+              catatan: formData.catatan
+            };
+        await lokerApi.update(editingLoker.id, payload);
       } else {
         await lokerApi.create(formData);
       }
@@ -233,16 +244,6 @@ export default function LokerManagePage() {
       fetchLokers();
     } catch (err) {
       alert(err.message || 'Gagal menghapus loker.');
-    }
-  };
-
-  const handleToggleStatus = async (loker) => {
-    const nextStatus = loker.status === 'rusak' ? 'kosong' : 'rusak';
-    try {
-      await lokerApi.updateStatus(loker.id, { status: nextStatus });
-      fetchLokers();
-    } catch (err) {
-      alert(err.message || 'Gagal mengubah status');
     }
   };
 
@@ -369,45 +370,23 @@ export default function LokerManagePage() {
                     </td>
                     <td className="py-3 px-4 text-right">
                       <div className="flex items-center justify-end gap-1.5">
-                        {/* Toggle Status (Perbaikan vs Siap) */}
-                        {loker.status !== 'terpakai' && (
-                          <button
-                            onClick={() => handleToggleStatus(loker)}
-                            title={
-                              loker.status === 'rusak'
-                                ? (loker.catatan && loker.catatan.toLowerCase().includes('kunci'))
-                                  ? 'Kunci Sudah Dikembalikan (Kunci Aman & Loker Siap)'
-                                  : 'Tandai Siap (Selesai Perbaikan)'
-                                : 'Tandai Perbaikan / Rusak'
-                            }
-                            className={`p-1.5 rounded-lg border text-xs cursor-pointer transition-colors ${
-                              loker.status === 'rusak'
-                                ? 'bg-emerald-50 text-emerald-800 border-emerald-300 hover:bg-emerald-100'
-                                : 'bg-[#ffdcc0]/50 text-[#6b3b00] border-[#ffdcc0] hover:bg-[#ffdcc0]'
-                            }`}
-                          >
-                            {loker.status === 'rusak' ? <CheckCircle2 className="w-3.5 h-3.5" /> : <Wrench className="w-3.5 h-3.5" />}
-                          </button>
-                        )}
+                        <button
+                          onClick={() => handleOpenEdit(loker)}
+                          title="Edit Loker & Status Maintenance"
+                          className="p-1.5 text-[#44474e] hover:text-[#031633] hover:bg-[#f4f3f0] rounded-lg border border-[#c5c6ce] transition-colors cursor-pointer"
+                        >
+                          <Edit2 className="w-3.5 h-3.5" />
+                        </button>
 
                         {isAdmin && (
-                          <>
-                            <button
-                              onClick={() => handleOpenEdit(loker)}
-                              title="Edit Loker"
-                              className="p-1.5 text-[#44474e] hover:text-[#031633] hover:bg-[#f4f3f0] rounded-lg border border-[#c5c6ce] transition-colors cursor-pointer"
-                            >
-                              <Edit2 className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              disabled={loker.status === 'terpakai'}
-                              onClick={() => handleDelete(loker.id, loker.nomor)}
-                              title={loker.status === 'terpakai' ? 'Loker sedang dipinjam' : 'Hapus Loker'}
-                              className="p-1.5 text-[#44474e] hover:text-rose-700 hover:bg-rose-50 rounded-lg border border-[#c5c6ce] transition-colors disabled:opacity-30 cursor-pointer"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </>
+                          <button
+                            disabled={loker.status === 'terpakai'}
+                            onClick={() => handleDelete(loker.id, loker.nomor)}
+                            title={loker.status === 'terpakai' ? 'Loker sedang dipinjam' : 'Hapus Loker'}
+                            className="p-1.5 text-[#44474e] hover:text-rose-700 hover:bg-rose-50 rounded-lg border border-[#c5c6ce] transition-colors disabled:opacity-30 cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
                         )}
                       </div>
                     </td>
@@ -491,7 +470,7 @@ export default function LokerManagePage() {
             </div>
           )}
 
-          {/* 1. Lokasi Penempatan (Dropdown 2 Area) */}
+          {/* 1. Lokasi Penempatan */}
           <div>
             <label className="block text-xs font-semibold text-[#44474e] uppercase tracking-wider mb-1">
               Lokasi Penempatan
@@ -499,9 +478,10 @@ export default function LokerManagePage() {
             <div className="relative">
               <select
                 required
+                disabled={Boolean(editingLoker && !isAdmin)}
                 value={formData.lokasi}
                 onChange={(e) => setFormData({ ...formData, lokasi: e.target.value })}
-                className="w-full bg-[#faf9f6] border border-[#c5c6ce] rounded-xl px-3.5 py-2.5 text-xs font-bold text-[#031633] focus:outline-hidden focus:ring-2 focus:ring-[#8b500b]/30 focus:border-[#8b500b] cursor-pointer appearance-none"
+                className="w-full bg-[#faf9f6] border border-[#c5c6ce] rounded-xl px-3.5 py-2.5 text-xs font-bold text-[#031633] focus:outline-hidden focus:ring-2 focus:ring-[#8b500b]/30 focus:border-[#8b500b] cursor-pointer appearance-none disabled:opacity-60 disabled:cursor-not-allowed"
               >
                 {allLocations.map((loc) => (
                   <option key={loc} value={loc}>
@@ -514,7 +494,9 @@ export default function LokerManagePage() {
               </div>
             </div>
             <p className="text-[11px] text-[#75777e] mt-1">
-              Pilih area lantai/sayap penempatan loker di perpustakaan.
+              {editingLoker && !isAdmin
+                ? 'Hanya Admin yang dapat mengubah lokasi penempatan.'
+                : 'Pilih area lantai/sayap penempatan loker di perpustakaan.'}
             </p>
           </div>
 
@@ -539,6 +521,7 @@ export default function LokerManagePage() {
             <input
               type="text"
               required
+              disabled={Boolean(editingLoker && !isAdmin)}
               placeholder={
                 locationSuggestion.last
                   ? `Terakhir: ${locationSuggestion.last} (Contoh: ${locationSuggestion.next})`
@@ -548,7 +531,7 @@ export default function LokerManagePage() {
               }
               value={formData.nomor}
               onChange={(e) => setFormData({ ...formData, nomor: e.target.value.toUpperCase() })}
-              className="w-full bg-[#faf9f6] border border-[#c5c6ce] rounded-xl px-3.5 py-2.5 text-sm font-mono font-bold text-[#031633] placeholder:text-[#8b8d96] placeholder:font-normal focus:outline-hidden focus:ring-2 focus:ring-[#8b500b]/30 focus:border-[#8b500b]"
+              className="w-full bg-[#faf9f6] border border-[#c5c6ce] rounded-xl px-3.5 py-2.5 text-sm font-mono font-bold text-[#031633] placeholder:text-[#8b8d96] placeholder:font-normal focus:outline-hidden focus:ring-2 focus:ring-[#8b500b]/30 focus:border-[#8b500b] disabled:opacity-60 disabled:cursor-not-allowed"
             />
 
             {!editingLoker && (
@@ -577,16 +560,80 @@ export default function LokerManagePage() {
             )}
           </div>
 
+          {/* 3. Status Maintenance / Rusak (Checklist saat Edit) */}
+          {editingLoker && (
+            <div
+              className={`rounded-xl p-3 border transition-colors ${
+                editingLoker.status === 'terpakai'
+                  ? 'bg-slate-50 border-slate-200 opacity-75'
+                  : formData.status === 'rusak'
+                  ? 'bg-amber-50/90 border-amber-300'
+                  : 'bg-[#faf9f6] border-[#e3e2e0]'
+              }`}
+            >
+              <label
+                className={`flex items-start gap-2.5 ${
+                  editingLoker.status === 'terpakai' ? 'cursor-not-allowed' : 'cursor-pointer'
+                }`}
+              >
+                <input
+                  type="checkbox"
+                  disabled={editingLoker.status === 'terpakai'}
+                  checked={formData.status === 'rusak'}
+                  onChange={(e) => {
+                    const isMaintenance = e.target.checked;
+                    setFormData((prev) => {
+                      const cleanNote = (prev.catatan || '').trim();
+                      let nextCatatan = prev.catatan;
+                      if (isMaintenance && cleanNote.toLowerCase() === 'kondisi baik') {
+                        nextCatatan = '';
+                      } else if (!isMaintenance && cleanNote === '') {
+                        nextCatatan = 'Kondisi baik';
+                      }
+                      return {
+                        ...prev,
+                        status: isMaintenance ? 'rusak' : 'kosong',
+                        catatan: nextCatatan
+                      };
+                    });
+                  }}
+                  className="mt-0.5 w-4 h-4 rounded text-amber-600 focus:ring-amber-500 border-[#c5c6ce] cursor-pointer disabled:cursor-not-allowed"
+                />
+                <div className="space-y-0.5">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-[#031633]">
+                    <Wrench className={`w-3.5 h-3.5 ${formData.status === 'rusak' ? 'text-amber-600' : 'text-[#6b3b00]'}`} />
+                    <span>Tandai Loker Rusak / Maintenance</span>
+                  </div>
+                  <p className="text-[11px] text-[#75777e] leading-relaxed">
+                    {editingLoker.status === 'terpakai'
+                      ? 'Loker sedang aktif dipinjam. Selesaikan peminjaman terlebih dahulu sebelum mengubah status maintenance.'
+                      : formData.status === 'rusak'
+                      ? 'Loker dinonaktifkan sementara untuk perbaikan. Tuliskan detail kerusakan pada kolom catatan di bawah.'
+                      : 'Centang opsi ini jika loker mengalami kerusakan fisik (engsel lepas, kunci macet, dll.).'}
+                  </p>
+                </div>
+              </label>
+            </div>
+          )}
+
           <div>
             <label className="block text-xs font-semibold text-[#44474e] uppercase tracking-wider mb-1">
-              Catatan
+              {editingLoker && formData.status === 'rusak' ? 'Catatan Kerusakan / Maintenance' : 'Catatan'}
             </label>
             <input
               type="text"
-              placeholder="Catatan kondisi kunci..."
+              placeholder={
+                editingLoker && formData.status === 'rusak'
+                  ? 'Jelaskan kerusakan (misal: Engsel pintu lepas, kunci macet)...'
+                  : 'Catatan kondisi loker (misal: Kondisi baik)...'
+              }
               value={formData.catatan}
               onChange={(e) => setFormData({ ...formData, catatan: e.target.value })}
-              className="w-full bg-[#faf9f6] border border-[#c5c6ce] rounded-xl px-3.5 py-2 text-sm text-[#031633] focus:outline-hidden focus:ring-2 focus:ring-[#8b500b]/30 focus:border-[#8b500b]"
+              className={`w-full bg-[#faf9f6] border rounded-xl px-3.5 py-2 text-sm text-[#031633] placeholder:text-[#8b8d96] focus:outline-hidden focus:ring-2 ${
+                editingLoker && formData.status === 'rusak'
+                  ? 'border-amber-300 focus:ring-amber-500/30 focus:border-amber-600'
+                  : 'border-[#c5c6ce] focus:ring-[#8b500b]/30 focus:border-[#8b500b]'
+              }`}
             />
           </div>
 
