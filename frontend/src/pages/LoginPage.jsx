@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { APP_VERSION } from '../utils/version';
 import {
   Lock,
   User,
@@ -58,10 +59,10 @@ export default function LoginPage() {
             className="w-18 h-18 object-contain mx-auto mb-2.5 drop-shadow-md"
           />
           <h2 className="font-editorial text-2xl font-bold text-[#031633] tracking-tight">
-            Perpustakaan <span className="text-[#8b500b]">Universitas Riau</span>
+            SILOKER <span className="text-[#8b500b]"> PERPUS</span>
           </h2>
           <p className="text-xs text-[#44474e] mt-1 font-medium">
-            Sistem Manajemen Peminjaman Loker Mahasiswa
+            Sistem Informasi Peminjaman Loker Perpustakaan
           </p>
           <div className="inline-flex items-center gap-1.5 px-3 py-0.5 mt-2.5 bg-[#ffdcc0]/80 text-[#6b3b00] text-[10px] font-bold rounded-full uppercase tracking-wider">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse"></span>
@@ -130,6 +131,10 @@ export default function LoginPage() {
             <span>{loading ? 'Memeriksa Kredensial...' : 'Masuk ke Sistem'}</span>
             <ArrowRight className="w-4 h-4 text-[#ffdcc0]" />
           </button>
+
+          <p className="text-center text-[11px] font-medium text-[#75777e] pt-1">
+            SILOKER-PERPUS {APP_VERSION}
+          </p>
         </form>
       </div>
 

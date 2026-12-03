@@ -7,8 +7,6 @@ import {
   Clock, 
   Library, 
   Database,
-  Menu,
-  PanelLeftClose,
   PanelLeftOpen
 } from 'lucide-react';
 import { healthApi } from '../../api';
@@ -65,19 +63,15 @@ export default function Navbar({ sidebarCollapsed, toggleSidebar }) {
   return (
     <header className="sticky top-0 z-40 bg-[#faf9f6]/95 backdrop-blur-md border-b border-[#e9e8e5] px-3 sm:px-6 py-2.5 sm:py-3 shadow-[0_1px_8px_rgba(3,22,51,0.03)] font-hanken">
       <div className="flex items-center justify-between">
-        {/* Brand & Tombol Sembunyikan Sidebar */}
+        {/* Brand & Tombol Buka Menu Khusus Mobile (< md) */}
         <div className="flex items-center gap-2 sm:gap-3">
           <button
             type="button"
             onClick={toggleSidebar}
-            className="p-1.5 sm:p-2 rounded-xl text-[#031633] hover:bg-stone-200/60 active:bg-stone-200 transition-colors cursor-pointer"
-            title={sidebarCollapsed ? "Tampilkan Menu Lengkap" : "Sembunyikan Menu (Hanya Tampil Logo/Icon)"}
+            className="md:hidden p-1.5 rounded-xl text-[#031633] hover:bg-stone-200/60 active:bg-stone-200 transition-colors cursor-pointer"
+            title="Buka Menu Navigasi"
           >
-            {sidebarCollapsed ? (
-              <PanelLeftOpen className="w-5 h-5 text-[#8b500b]" />
-            ) : (
-              <PanelLeftClose className="w-5 h-5 text-[#031633]" />
-            )}
+            <PanelLeftOpen className="w-5 h-5 text-[#031633]" />
           </button>
 
           <img 
@@ -89,10 +83,10 @@ export default function Navbar({ sidebarCollapsed, toggleSidebar }) {
           {/* Teks Brand: Pada mobile atau saat sembunyi, hanya logo yang tampil */}
           <div className="hidden sm:block">
             <h1 className="font-editorial text-base sm:text-lg font-bold text-[#031633] leading-tight">
-              Perpustakaan <span className="text-[#8b500b]">UNRI</span>
+              SILOKER <span className="text-[#8b500b]">PERPUS</span>
             </h1>
             <p className="text-[10px] sm:text-[11px] text-[#75777e] font-medium leading-none">
-              Sistem Manajemen Loker Mahasiswa
+              Sistem Informasi Peminjaman Loker Perpustakaan
             </p>
           </div>
         </div>

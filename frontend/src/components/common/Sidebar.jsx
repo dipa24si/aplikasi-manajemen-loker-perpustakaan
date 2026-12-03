@@ -1,5 +1,6 @@
 import React from 'react';
 import { useAuth } from '../../context/AuthContext';
+import { APP_VERSION } from '../../utils/version';
 import { 
   LayoutGrid, 
   QrCode, 
@@ -7,7 +8,9 @@ import {
   Package, 
   Users, 
   Monitor,
-  X
+  X,
+  PanelLeftClose,
+  PanelLeftOpen
 } from 'lucide-react';
 
 export default function Sidebar({ activeTab, setActiveTab, collapsed, toggleSidebar }) {
@@ -104,13 +107,25 @@ export default function Sidebar({ activeTab, setActiveTab, collapsed, toggleSide
           </button>
         </div>
 
-        {/* Navigasi Menu Items Langsung (Header & Footer bawah telah dihapus sesuai permintaan) */}
+        {/* Navigasi Menu Items Langsung */}
         <div className={`flex-1 overflow-y-auto p-2 sm:p-2.5 space-y-1.5 ${collapsed ? 'px-1.5' : ''}`}>
+          {collapsed && (
+            <button
+              type="button"
+              onClick={toggleSidebar}
+              title="Tampilkan Menu Lengkap"
+              className="hidden md:flex w-full items-center justify-center py-2.5 rounded-xl text-[#8b500b] hover:bg-[#faf9f6] border border-transparent hover:border-[#e9e8e5] transition-colors cursor-pointer"
+            >
+              <PanelLeftOpen className="w-5 h-5" />
+            </button>
+          )}
+
           {menuItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
+            const isDashboardExpanded = item.id === 'dashboard' && !collapsed;
 
-            return (
+            const navButton = (
               <button
                 key={item.id}
                 onClick={() => handleItemClick(item.id)}
@@ -118,7 +133,7 @@ export default function Sidebar({ activeTab, setActiveTab, collapsed, toggleSide
                 className={`w-full flex items-center transition-all cursor-pointer rounded-xl ${
                   collapsed
                     ? 'justify-center py-3 px-0 text-center relative group'
-                    : 'gap-3 px-3 py-2.5 text-left'
+                    : `gap-3 px-3 py-2.5 text-left ${isDashboardExpanded ? 'pr-11' : ''}`
                 } ${
                   isActive
                     ? 'bg-[#031633] text-white shadow-md shadow-[#031633]/20'
@@ -126,9 +141,9 @@ export default function Sidebar({ activeTab, setActiveTab, collapsed, toggleSide
                 }`}
               >
                 <Icon
-                  className={`shrink-0 transition-transform ${
-                    collapsed ? 'w-5 h-5' : 'w-5 h-5'
-                  } ${isActive ? 'text-[#ffdcc0]' : 'text-[#75777e]'}`}
+                  className={`shrink-0 transition-transform w-5 h-5 ${
+                    isActive ? 'text-[#ffdcc0]' : 'text-[#75777e]'
+                  }`}
                 />
 
                 {!collapsed && (
@@ -141,7 +156,41 @@ export default function Sidebar({ activeTab, setActiveTab, collapsed, toggleSide
                 )}
               </button>
             );
+
+            if (isDashboardExpanded) {
+              return (
+                <div key={item.id} className="relative">
+                  {navButton}
+                  <button
+                    type="button"
+                    onClick={toggleSidebar}
+                    title="Sembunyikan Menu (Hanya Tampil Icon)"
+                    className={`hidden md:flex absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-lg border transition-colors cursor-pointer ${
+                      isActive
+                        ? 'text-[#ffdcc0] bg-white/10 hover:bg-white/20 border-white/15'
+                        : 'text-[#031633] bg-white/90 hover:bg-stone-100 border-[#e9e8e5]'
+                    }`}
+                  >
+                    <PanelLeftClose className="w-4 h-4" />
+                  </button>
+                </div>
+              );
+            }
+
+            return navButton;
           })}
+        </div>
+
+        {/* Version Web di Pojok Kiri Bawah Sidebar */}
+        <div
+          className={`shrink-0 border-t border-[#efeeeb] py-2.5 ${
+            collapsed ? 'px-1 text-center' : 'px-4 text-left'
+          }`}
+          title={`Versi Web ${APP_VERSION}`}
+        >
+          <p className="text-[11px] font-medium text-[#75777e] font-mono truncate">
+            {collapsed ? APP_VERSION : `SILOKER-PERPUS ${APP_VERSION}`}
+          </p>
         </div>
       </aside>
     </>
