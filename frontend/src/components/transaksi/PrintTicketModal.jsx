@@ -7,7 +7,18 @@ export default function PrintTicketModal({ isOpen, onClose, ticketData }) {
   if (!ticketData) return null;
 
   const handlePrint = () => {
+    let closed = false;
+    const closeOnce = () => {
+      if (!closed) {
+        closed = true;
+        window.removeEventListener('afterprint', closeOnce);
+        onClose();
+      }
+    };
+
+    window.addEventListener('afterprint', closeOnce);
     window.print();
+    setTimeout(closeOnce, 300);
   };
 
   return (
@@ -80,18 +91,13 @@ export default function PrintTicketModal({ isOpen, onClose, ticketData }) {
                 <span className="text-neutral-700">Waktu Pinjam:</span>
                 <span className="text-black text-right">{formatDate(ticketData.tanggal_pinjam)}</span>
               </div>
-              
-              <div className="border-t border-dashed border-black pt-1.5 mt-1.5 flex justify-between items-center font-bold">
-                <span className="text-black">Batas Kembali:</span>
-                <span className="text-black font-bold">Bebas (Tidak ada batas waktu)</span>
-              </div>
             </div>
 
             {/* Peraturan Kunci Hilang */}
             <div className="mt-2.5 border border-black rounded-lg p-2 bg-white text-[10px] text-black font-sans font-semibold leading-tight">
               <div className="flex items-center gap-1.5">
                 <AlertTriangle className="w-3.5 h-3.5 text-black shrink-0" />
-                <span>Jika kunci hilang harap lapor ke petugas. Denda hanya berlaku jika kunci hilang.</span>
+                <span>Jika kunci hilang harap lapor ke petugas.</span>
               </div>
             </div>
 
